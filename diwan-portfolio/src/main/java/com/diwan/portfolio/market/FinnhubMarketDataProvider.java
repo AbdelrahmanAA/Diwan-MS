@@ -78,13 +78,31 @@ public class FinnhubMarketDataProvider implements MarketDataProvider {
                 .retrieve().body(JsonNode.class));
         if (node.isPresent() && node.get().hasNonNull("name")) {
             JsonNode n = node.get();
+            String exchange = n.path("exchange").asText(null);
             String country = n.path("country").asText(null);
-            return Optional.of(new Profile(symbol, n.path("name").asText(null), n.path("exchange").asText(null),
-                    country == null ? null : country.toUpperCase(Locale.ROOT),
-                    n.path("currency").asText(null), AssetType.STOCK));
+            String currency = n.path("currency").asText(null);
+            // profile2 gives the company's home country and reporting currency, not the listing's: TSM (an
+            // ADR on the NYSE) comes back as TW/TWD although it trades in USD, which is what /quote returns.
+            if (isUsExchange(exchange)) {
+                country = "US";
+                currency = "USD";
+            }
+            return Optional.of(new Profile(symbol, n.path("name").asText(null), exchange,
+                    country == null ? null : country.toUpperCase(Locale.ROOT), currency, AssetType.STOCK));
         }
-        // ETFs, funds and most non-US symbols have no free profile: accept the symbol when it has a quote
-        return quote(symbol).map(q -> new Profile(symbol, null, null, null, null, null));
+        // ETFs, funds and most non-US symbols have no free profile: accept the symbol when it has a quote.
+        // A symbol without a market suffix (".TO", ".L", "BINANCE:", ...) is a US listing, quoted in USD.
+        boolean usListing = symbol.indexOf('.') < 0 && symbol.indexOf(':') < 0;
+        return quote(symbol).map(q -> new Profile(symbol, null, null,
+                usListing ? "US" : null, usListing ? "USD" : null, null));
+    }
+
+    private static final Pattern US_EXCHANGE =
+            Pattern.compile("\\b(NASDAQ|NEW YORK STOCK EXCHANGE|NYSE|BATS|CBOE|OTC)\\b", Pattern.CASE_INSENSITIVE);
+
+    /** Finnhub names US venues like "NASDAQ NMS - GLOBAL MARKET", "NEW YORK STOCK EXCHANGE, INC.", "NYSE MKT LLC". */
+    static boolean isUsExchange(String exchange) {
+        return exchange != null && US_EXCHANGE.matcher(exchange).find();
     }
 
     @Override

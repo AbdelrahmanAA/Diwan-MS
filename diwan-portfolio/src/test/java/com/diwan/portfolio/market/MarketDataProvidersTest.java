@@ -76,6 +76,31 @@ class MarketDataProvidersTest {
     }
 
     @Test
+    void finnhubUsListingOfAForeignCompanyIsUsAndUsd() {
+        RestClient.Builder b = builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(b).build();
+        server.expect(requestTo("https://finnhub.test/api/v1/stock/profile2?symbol=TSM"))
+                .andRespond(withSuccess("""
+                        {"country":"TW","currency":"TWD","exchange":"NEW YORK STOCK EXCHANGE, INC.",
+                         "name":"Taiwan Semiconductor Manufacturing Co Ltd","ticker":"TSM"}""",
+                        MediaType.APPLICATION_JSON));
+        server.expect(requestTo("https://finnhub.test/api/v1/stock/profile2?symbol=VOO"))
+                .andRespond(withSuccess("{}", MediaType.APPLICATION_JSON));
+        server.expect(requestTo("https://finnhub.test/api/v1/quote?symbol=VOO"))
+                .andRespond(withSuccess("{\"c\":480,\"pc\":479,\"d\":1,\"dp\":0.2,\"h\":481,\"l\":478,\"t\":1767000000}",
+                        MediaType.APPLICATION_JSON));
+
+        var p = new FinnhubMarketDataProvider(b, "https://finnhub.test/api/v1", "k", 6000);
+        var tsm = p.profile("TSM").orElseThrow();
+        assertThat(tsm.countryCode()).isEqualTo("US");
+        assertThat(tsm.currency()).isEqualTo("USD");
+        var voo = p.profile("VOO").orElseThrow();
+        assertThat(voo.countryCode()).isEqualTo("US");
+        assertThat(voo.currency()).isEqualTo("USD");
+        server.verify();
+    }
+
+    @Test
     void finnhubNewsSkipsItemsWithoutUrlOrHeadline() {
         RestClient.Builder b = builder();
         MockRestServiceServer server = MockRestServiceServer.bindTo(b).build();
