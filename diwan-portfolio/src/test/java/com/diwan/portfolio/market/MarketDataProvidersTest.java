@@ -81,7 +81,7 @@ class MarketDataProvidersTest {
         MockRestServiceServer server = MockRestServiceServer.bindTo(b).build();
         server.expect(requestTo("https://finnhub.test/api/v1/stock/profile2?symbol=TSM"))
                 .andRespond(withSuccess("""
-                        {"country":"TW","currency":"TWD","exchange":"NEW YORK STOCK EXCHANGE, INC.",
+                        {"country":"TW","currency":"TWD","exchange":"TAIWAN STOCK EXCHANGE",
                          "name":"Taiwan Semiconductor Manufacturing Co Ltd","ticker":"TSM"}""",
                         MediaType.APPLICATION_JSON));
         server.expect(requestTo("https://finnhub.test/api/v1/stock/profile2?symbol=VOO"))
